@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>محول تقارير المبيعات</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mut:#66707c;--bd:#dde1e6;--ac:#0b6e4f;--ac2:#e6f4ee;--er:#b3261e;--er2:#fdeceb;--wn:#8a5a00;--wn2:#fff4dc;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171a;--card:#1d2125;--tx:#e8ebee;--mut:#9aa4af;--bd:#2f353b;--ac:#4cc79a;--ac2:#18332a;--er:#ff8a80;--er2:#3a1f1d;--wn:#f0c36a;--wn2:#3a2f16;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14171a;--card:#1d2125;--tx:#e8ebee;--mut:#9aa4af;--bd:#2f353b;--ac:#4cc79a;--ac2:#18332a;--er:#ff8a80;--er2:#3a1f1d;--wn:#f0c36a;--wn2:#3a2f16;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.6 "Segoe UI",Tahoma,Arial,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:22px;margin:0 0 4px}.sub{color:var(--mut);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:14px}
+.card h2{font-size:16px;margin:0 0 10px}
+#drop{border:2px dashed var(--bd);border-radius:12px;padding:28px 12px;text-align:center;cursor:pointer;transition:.15s;background:var(--card)}
+#drop.over,#drop:hover{border-color:var(--ac);background:var(--ac2)}
+#drop b{display:block;font-size:16px}#drop span{color:var(--mut);font-size:13px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}
+input[type=text]{padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit;min-width:220px}
+.chk{flex-direction:row;align-items:center;gap:8px;color:var(--tx);font-size:14px}
+button{font:inherit;padding:9px 18px;border-radius:8px;border:1px solid var(--ac);background:var(--ac);color:#fff;cursor:pointer;font-weight:600}
+button.sec{background:transparent;color:var(--ac)}button:disabled{opacity:.45;cursor:not-allowed}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{border:1px solid var(--bd);border-radius:10px;padding:10px 12px}.kpi small{color:var(--mut);display:block;font-size:12px}.kpi b{font-size:17px;font-variant-numeric:tabular-nums}
+.msg{padding:10px 12px;border-radius:8px;margin:6px 0;font-size:14px}
+.ok{background:var(--ac2);color:var(--ac)}.er{background:var(--er2);color:var(--er)}.wn{background:var(--wn2);color:var(--wn)}
+.wrap{overflow-x:auto;border:1px solid var(--bd);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
+th,td{padding:6px 10px;border-bottom:1px solid var(--bd);text-align:center}th{background:var(--bg);position:sticky;top:0}
+td.f{color:var(--ac);font-weight:600}
+progress{width:100%;height:8px;accent-color:var(--ac)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>📊 محول تقارير المبيعات</h1>
+<p class="sub">ارفع تقرير المبيعات المصدّر من النظام (الملف اللي فيه خلايا مدموجة) وهيتحول لشيت منسق بنفس شكل شيت المبيعات ومعاه المعادلات، وتنزله جاهز.</p>
+
+<div id="drop" tabindex="0" role="button" aria-label="رفع ملف">
+<b>اسحب ملف الإكسل هنا أو اضغط للاختيار</b><span>xlsx / xls · المعالجة بتتم كلها داخل المتصفح</span>
+<input id="file" type="file" accept=".xlsx,.xls" hidden>
+</div>
+
+<div id="status" style="margin-top:10px"></div>
+<progress id="prog" max="100" value="0" hidden></progress>
+
+<section id="res" hidden>
+<div class="card"><h2>ملخص الملف</h2><div class="kpis" id="kpis"></div></div>
+<div class="card"><h2>فحوصات الجودة</h2><div id="checks"></div></div>
+<div class="card"><h2>إعدادات الإخراج</h2>
+<div class="row">
+<label>اسم الشيت<input type="text" id="sheetName" value="SalesReportBO_Ar" maxlength="31"></label>
+<label>اسم الملف<input type="text" id="outName" value="sales_formatted"></label>
+<label class="chk"><input type="checkbox" id="useF" checked>معادلات حية (S و U و X)</label>
+<button id="dl" disabled>⬇ تنزيل ملف الإكسل</button>
+</div><div id="dlmsg"></div></div>
+<div class="card"><h2>معاينة (أول ١٥ صف)</h2><div class="wrap"><table id="prev"></table></div></div>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script>
+"use strict";
+/* ---------- تعريف الأعمدة: ترتيب الإخراج A..X + ربطها بعناوين التقرير العربي ---------- */
+const OUT=[
+ {h:"RegionNo",l:"كود البلد",t:"int",w:9.71},{h:"CityNo",l:"كود المدينة",t:"int",w:7},
+ {h:"AreaNo",l:"كود المنطقة",t:"int",w:9},{h:"DistrictNo",l:"كود الحي",t:"int",w:9.86},
+ {h:"DistrictNameA",l:"اسم الحي",t:"str",w:14},{h:"SalesmanNo",l:"كود المندوب",t:"int",w:12},
+ {h:"SalesmanNameA",l:"اسم المندوب",t:"str",w:18.71},{h:"CustomerNo",l:"كود العميل",t:"int",w:12.14},
+ {h:"CustomerNameA",l:"اسم العميل",t:"str",w:19.71},{h:"BoOrder",l:"كود أمر البيع",t:"str",w:15.57},
+ {h:"Date",l:"التاريخ",t:"str",w:10.71},{h:"CustomerNo1",l:"الوقت",t:"time",w:13.29,f:"h:mm:ss"},
+ {h:"ItemID",l:"كود الصنف",t:"int",w:7},{h:"ItemNameA",l:"اسم الصنف",t:"str",w:39.14},
+ {h:"Qty",l:"الكمية",t:"num",w:4.14},{h:"UnitPrice",l:"السعر",t:"num",w:9.14,f:"#,##0.00"},
+ {h:"LineValue",l:"القيمة",t:"num",w:10.14,f:"#,##0.00"},{h:"PromotionsTotal",l:"اجمالي الخصومات",t:"num",w:15.86,f:"#,##0.00"},
+ {h:null,calc:"S",w:15.86,f:"#,##0.00"},{h:"TaxesTotal",l:"اجمالي الضرائب",t:"num",w:10.43,f:"#,##0.00"},
+ {h:null,calc:"U",w:10.43,f:"#,##0.00"},{h:"Textbox66",l:"صافي المبيعات",t:"num",w:10.14,f:"#,##0.00"},
+ {h:"BUID",l:"وحدة العمل",t:"int",w:11},{h:null,calc:"X",w:11.57,f:'_(* #,##0.00_);_(* \\(#,##0.00\\);_(* "-"??_);_(@_)'}
+];
+const COL={Q:17,R:18,S:19,T:20,U:21,V:22,J:10};
+const norm=s=>String(s??"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/\s+/g," ").trim();
+const $=id=>document.getElementById(id);
+const nf=new Intl.NumberFormat("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const tick=()=>new Promise(r=>setTimeout(r,0));
+let result=null,fileBase="sales";
+
+/* ---------- تحويل القيم ---------- */
+function toNum(v){if(typeof v==="number")return v;const n=Number(String(v).replace(/[,\s]/g,""));return Number.isFinite(n)?n:NaN}
+function toTime(v){
+ if(typeof v==="number")return v>=1?v%1:v;
+ const m=String(v).trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+ return m?(+m[1]*3600+ +m[2]*60+ +(m[3]||0))/86400:NaN;
+}
+function conv(v,t){
+ if(v==null||v==="")return null;
+ if(t==="int"||t==="num")return toNum(v);
+ if(t==="time")return toTime(v);
+ return String(v).trim();
+}
+
+/* ---------- قراءة وتحليل التقرير ---------- */
+function parse(buf){
+ const wb=XLSX.read(buf,{type:"array"});
+ const ws=wb.Sheets[wb.SheetNames[0]];
+ const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
+ const need=OUT.filter(c=>c.l);
+ let hr=-1,idx={};
+ for(let i=0;i<rows.length&&hr<0;i++){
+  const found={};
+  (rows[i]||[]).forEach((v,j)=>{if(v!=null){const k=norm(v);if(need.some(c=>norm(c.l)===k)&&!(k in found))found[k]=j}});
+  if(Object.keys(found).length>=Math.ceil(need.length*0.8)){hr=i;idx=found}
+ }
+ if(hr<0)throw new Error("مش لاقي صف العناوين (وحدة العمل / كود الصنف / ...). اتأكد إن ده ملف تقرير المبيعات الصح.");
+ const miss=need.filter(c=>!(norm(c.l) in idx)).map(c=>c.l);
+ if(miss.length)throw new Error("أعمدة ناقصة في التقرير: "+miss.join("، "));
+ const data=[],bad=[];
+ for(let i=hr+1;i<rows.length;i++){
+  const r=rows[i];if(!r)continue;
+  const o={};let any=false;
+  for(const c of need){const v=conv(r[idx[norm(c.l)]],c.t);o[c.h]=v;if(v!=null)any=true}
+  if(!any)continue;
+  // صف بيانات صحيح لازم يبقى فيه أمر بيع وكود صنف وقيمة؛ غير كده يعتبر تذييل/ملاحظات
+  if(!o.BoOrder||o.ItemID==null||Number.isNaN(o.ItemID)||o.LineValue==null){bad.push(i+1);continue}
+  for(const c of need)if(c.t!=="str"&&Number.isNaN(o[c.h]))throw new Error(`قيمة غير رقمية في صف ${i+1} عمود "${c.l}"`);
+  o._src=i+1;data.push(o);
+ }
+ if(!data.length)throw new Error("مفيش صفوف بيانات بعد صف العناوين.");
+ return{data,hr:hr+1,skipped:bad};
+}
+
+/* ---------- الحسابات والفحوصات ---------- */
+function analyze(data){
+ const sum=k=>data.reduce((a,r)=>a+r[k],0);
+ const orders=new Map();
+ for(const r of data){r.S=r.LineValue+r.PromotionsTotal;r.U=r.S+r.TaxesTotal;orders.set(r.BoOrder,(orders.get(r.BoOrder)||0)+r.U)}
+ for(const r of data)r.X=orders.get(r.BoOrder);
+ const d=data.map(r=>{const m=r.Date.match(/^(\d+)\/(\d+)\/(\d+)$/);return m?new Date(+m[3],+m[1]-1,+m[2]):null}).filter(Boolean);
+ const fmtD=x=>x?`${x.getMonth()+1}/${x.getDate()}/${x.getFullYear()}`:"-";
+ const eBad=data.filter(r=>Math.abs(r.Textbox66-(r.LineValue-r.PromotionsTotal))>0.011).length;
+ const hBad=data.filter(r=>Math.abs(r.LineValue-r.UnitPrice*r.Qty)>0.011).length;
+ const noTime=data.filter(r=>r.CustomerNo1==null||Number.isNaN(r.CustomerNo1)).length;
+ const dup=data.length-new Set(data.map(r=>[r.BoOrder,r.ItemID,r.Qty,r.LineValue,r.Textbox66].join("|"))).size;
+ return{n:data.length,orders:orders.size,qty:sum("Qty"),Q:sum("LineValue"),R:sum("PromotionsTotal"),T:sum("TaxesTotal"),V:sum("Textbox66"),U:sum("U"),
+  from:fmtD(new Date(Math.min(...d))),to:fmtD(new Date(Math.max(...d))),eBad,hBad,noTime,dup};
+}
+
+/* ---------- بناء ملف الإكسل بنفس تنسيق الشيت المرجعي ---------- */
+async function build(data,{sheet,useF}){
+ const wb=new ExcelJS.Workbook();
+ const ws=wb.addWorksheet(sheet||"SalesReportBO_Ar");
+ const font={name:"Calibri",size:11},al={horizontal:"center",vertical:"middle"};
+ OUT.forEach((c,i)=>{ws.getColumn(i+1).width=c.w});
+ const hdr=ws.getRow(1);
+ OUT.forEach((c,i)=>{const x=hdr.getCell(i+1);if(c.h)x.value=c.h;x.font=font;x.alignment=al});
+ for(let i=0;i<data.length;i++){
+  const r=data[i],n=i+2,row=ws.getRow(n);
+  OUT.forEach((c,j)=>{
+   const cell=row.getCell(j+1);
+   if(c.calc==="S")cell.value=useF?{formula:`R${n}+Q${n}`,result:r.S}:r.S;
+   else if(c.calc==="U")cell.value=useF?{formula:`S${n}+T${n}`,result:r.U}:r.U;
+   else if(c.calc==="X")cell.value=useF?{formula:`SUMIF(J:J,J${n},U:U)`,result:r.X}:r.X;
+   else cell.value=r[c.h];
+   cell.font=font;cell.alignment=al;if(c.f)cell.numFmt=c.f;
+  });
+  if(i%1500===0){$("prog").value=40+Math.round(55*i/data.length);await tick()}
+ }
+ return wb.xlsx.writeBuffer();
+}
+
+/* ---------- واجهة ---------- */
+function msg(el,cls,txt){const d=document.createElement("div");d.className="msg "+cls;d.textContent=txt;el.appendChild(d)}
+function render(a,parsed){
+ const k=[["عدد الصفوف",a.n.toLocaleString("en-US")],["عدد أوامر البيع",a.orders.toLocaleString("en-US")],["إجمالي الكمية",a.qty.toLocaleString("en-US")],
+  ["القيمة (Q)",nf.format(a.Q)],["الخصومات (R)",nf.format(a.R)],["الضرائب (T)",nf.format(a.T)],["صافي المبيعات (V)",nf.format(a.V)],["الإجمالي بعد الضريبة (U)",nf.format(a.U)],["الفترة",a.from+" ← "+a.to]];
+ const K=$("kpis");K.replaceChildren();
+ for(const[t,v]of k){const d=document.createElement("div");d.className="kpi";const s=document.createElement("small");s.textContent=t;const b=document.createElement("b");b.textContent=v;d.append(s,b);K.appendChild(d)}
+ const C=$("checks");C.replaceChildren();
+ msg(C,"ok",`تم العثور على صف العناوين في الصف ${parsed.hr} وقراءة ${a.n} صف بيانات.`);
+ if(parsed.skipped.length)msg(C,"wn",`تم تجاهل ${parsed.skipped.length} صف (تذييل أو ملاحظات): ${parsed.skipped.slice(0,6).join("، ")}${parsed.skipped.length>6?" ...":""}`);
+ msg(C,a.eBad?"er":"ok",a.eBad?`${a.eBad} صف فيهم صافي المبيعات ≠ القيمة − الخصم.`:"صافي المبيعات = القيمة − الخصم في كل الصفوف.");
+ msg(C,a.hBad?"er":"ok",a.hBad?`${a.hBad} صف فيهم القيمة ≠ السعر × الكمية.`:"القيمة = السعر × الكمية في كل الصفوف.");
+ if(a.noTime)msg(C,"wn",`${a.noTime} صف من غير وقت صالح.`);
+ if(a.dup)msg(C,"wn",`${a.dup} صف متطابق تماما مع صف تاني في نفس الأمر (ممكن يكون تكرار، راجعه).`);
+ const P=$("prev");P.replaceChildren();
+ const cols=OUT.map((c,i)=>({c,i}));
+ const tr=document.createElement("tr");cols.forEach(({c,i})=>{const th=document.createElement("th");th.textContent=c.h||String.fromCharCode(65+i);tr.appendChild(th)});P.appendChild(tr);
+ parsed.data.slice(0,15).forEach(r=>{const t=document.createElement("tr");
+  cols.forEach(({c})=>{const td=document.createElement("td");let v=c.calc?r[c.calc]:r[c.h];
+   if(c.calc){td.className="f";v=nf.format(v)}else if(c.t==="time"){const s=Math.round(v*86400);v=[Math.floor(s/3600),Math.floor(s%3600/60),s%60].map((x,i)=>i?String(x).padStart(2,"0"):x).join(":")}
+   else if(c.f==="#,##0.00")v=nf.format(v);td.textContent=v;t.appendChild(td)});P.appendChild(t)});
+}
+async function handle(f){
+ const S=$("status");S.replaceChildren();$("res").hidden=true;$("dl").disabled=true;result=null;
+ const P=$("prog");P.hidden=false;P.value=5;
+ try{
+  fileBase=f.name.replace(/\.[^.]+$/,"");
+  const buf=await f.arrayBuffer();P.value=15;await tick();
+  const parsed=parse(buf);P.value=30;await tick();
+  const a=analyze(parsed.data);
+  result={parsed,a};render(a,parsed);
+  $("outName").value=fileBase+"_formatted";$("res").hidden=false;$("dl").disabled=false;P.value=100;
+  msg(S,"ok","الملف اتحلل بنجاح. راجع الفحوصات وبعدها نزّل الناتج.");
+ }catch(e){msg(S,"er","❌ "+(e.message||e));P.hidden=true;console.error(e)}
+ setTimeout(()=>{P.hidden=true},800);
+}
+$("dl").onclick=async()=>{
+ const M=$("dlmsg");M.replaceChildren();if(!result)return;
+ const btn=$("dl");btn.disabled=true;$("prog").hidden=false;$("prog").value=40;
+ try{
+  const buf=await build(result.parsed.data,{sheet:$("sheetName").value.trim().replace(/[\\\/?*\[\]:]/g,""),useF:$("useF").checked});
+  const name=($("outName").value.trim().replace(/[\\\/:*?"<>|]/g,"")||"sales_formatted")+".xlsx";
+  const blob=new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+  const dls=(window.claude&&typeof claude.use==="function")?await claude.use("downloads"):null;
+  if(dls){await dls.save({filename:name,data:blob})}
+  else{const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000)}
+  msg(M,"ok","تم تجهيز الملف: "+name);
+ }catch(e){msg(M,e&&e.code==="declined"?"wn":"er",e&&e.code==="declined"?"اتلغى التنزيل.":"فشل التنزيل: "+(e.message||e))}
+ finally{btn.disabled=false;$("prog").hidden=true}
+};
+const drop=$("drop"),inp=$("file");
+drop.onclick=()=>inp.click();
+drop.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();inp.click()}};
+inp.onchange=()=>inp.files[0]&&handle(inp.files[0]);
+["dragover","dragenter"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over")}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over")}));
+drop.addEventListener("drop",e=>{const f=e.dataTransfer.files[0];f&&handle(f)});
+</script>
+</body>
+</html>
